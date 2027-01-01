@@ -6,18 +6,11 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
-### Added
-
-- **Sites can be tagged, and listed by tag.** In a site’s settings, an admin gives it one or more of eight tags: Website, Web app, Documentation, Project, Data, Program, Internal and Archive. The tags stand on the site’s card on the Sites screen and on the public summary. A click on one lists only the sites that have it, with a notice of how many there are in all and how many are not shown. The choice is in the address, so it can be bookmarked or sent. Nothing is tagged until an admin does it. No scan and no score depends on a tag.
-
-### Security
-
-- Five packages that only the build uses (node-forge, glob, minimatch, tar, @isaacs/nonrecursive-glob-match) are raised to versions without published advisories: 20 advisories, 6 of them high. None of these packages is in the app that runs, whose own packages had no known advisory.
-
 ## [1.0.112] - 2027-01-01
 
 ### Added
 
+- **Sites can be tagged, and listed by tag.** In a site’s settings, an admin gives it one or more of eight tags: Website, Web app, Documentation, Project, Data, Program, Internal and Archive. The tags stand on the site’s card on the Sites screen and on the public summary. A click on one lists only the sites that have it, with a notice of how many there are in all and how many are not shown. The choice is in the address, so it can be bookmarked or sent. Nothing is tagged until an admin does it. No scan and no score depends on a tag.
 - **The boxes for the six-digit code show that the code is being checked.** As soon as the sixth digit is in, a turning ring and “Checking the code…” stand under them, then “Code accepted. Signing in…”. A wrong code is still reported above the boxes. Screen readers are told the same.
 
 ### Fixed
@@ -38,6 +31,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ### Security
 
+- Five packages that only the build uses (node-forge, glob, minimatch, tar, @isaacs/nonrecursive-glob-match) are raised to versions without published advisories: 20 advisories, 6 of them high. None of these packages is in the app that runs, whose own packages had no known advisory.
 - What a scanned page can ask of the new measurement is limited, in number and in time. Found by an automated review before the release; no released version had the fault.
 
 ### Scoring
