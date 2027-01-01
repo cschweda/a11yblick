@@ -27,6 +27,10 @@ Any release that changes scores says so under **Scoring**, with the reason.
 - **Score verification has a record of every pass that rested on the earlier measurement, measured again.** It is shown to people who are signed in.
 - **The documentation names three kinds of text whose contrast no engine looks at:** the hint inside an empty field, words added by a style sheet, and text under the pointer.
 
+### Security
+
+- What a scanned page can ask of the new measurement is limited, in number and in time. Found by an automated review before the release; no released version had the fault.
+
 ### Scoring
 
 The formula is unchanged (6), and no test’s result changes. Of the 1,781 passes that rested on the earlier measurement, 1,778 meet the limit when measured the new way, none falls short, and 3 have no text to measure. Those 3, and 10 labels of a map that its lines cross, are asked again at the next scan of their pages. Until a person has judged them, the scores of the two sites they are on can be slightly lower.
