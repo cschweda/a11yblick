@@ -356,5 +356,18 @@
     "odd": 9,
     "random": 15,
     "wrong": 0
+  },
+  "contrastCheck": {
+    "on": "2027-01-01",
+    "passes": 1781,
+    "pages": 1518,
+    "meets": 1778,
+    "varies": 10,
+    "short": 0,
+    "notMeasured": 3,
+    "lowest": 5.26,
+    "pixels": 4255370,
+    "faded": 1778,
+    "fadedSeen": 1778
   }
 }

@@ -16,7 +16,7 @@ const box = (id: string, style: string, text: string) => `<p id="${id}" style="m
 const PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Contrast</title>
 <style>body{margin:20px;font:16px/24px Arial,sans-serif;color:#000;background:#fff} .menu{display:none} @media (max-width:600px){.menu{display:block} .wide{display:none}}</style></head><body><main><h1>Contrast</h1>
 <div style="background:linear-gradient(90deg,#ffffff,#fafafa)"><button type="button" class="menu" style="background:none;border:0;font:16px Arial"><span id="phone" style="color:#767676">Menu</span></button></div>
-${box("dark", "color:#ffffff;background:linear-gradient(90deg,#000000,#404040)", "White on a dark gradient: plainly readable.")}
+${box("dark", "color:#ffffff;background:linear-gradient(90deg,#000000,#707070)", "White on a dark gradient: plainly readable.")}
 ${box("pale", "color:#ffffff;background:linear-gradient(90deg,#dddddd,#f4f4f4)", "White on a pale gradient: plainly not.")}
 ${box("big", "color:#8a8a8a;font-size:32px;line-height:40px;background:linear-gradient(90deg,#ffffff,#fafafa)", "Large grey text.")}
 <svg width="620" height="60" role="img" aria-label="Chart"><image href="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" width="620" height="60" preserveAspectRatio="none"/><rect width="620" height="60" fill="#102040"/><text id="svg" x="10" y="35" fill="#ffffff" font-size="16">White chart label on navy, painted with fill</text></svg>

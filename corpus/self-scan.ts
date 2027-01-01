@@ -114,7 +114,7 @@ keepGrade(r.db, files.find((f) => f.name.startsWith("annual"))!, { is: "graded",
 // And a measured contrast with its place in the page's picture, which can be enlarged.
 r.db
   .prepare(`insert into review_items (site_id, fingerprint, page_id, check_id, node_path, snippet, agreement, criteria, measured, measured_meets, place, first_seen_scan, last_seen_scan) values (?, 'self-scan-contrast', ?, 'color-contrast', '/html[1]/body[1]/p[1]', '<p>Text</p>', 'needs-review', '["1.4.3"]', ?, 1, '{"x":40,"y":60,"w":300,"h":40}', ?, ?)`)
-  .run(r.siteId, page.id, JSON.stringify({ text: "#ffffff", background: "#562dde", ratio: 7.43, required: 4.5, large: false, meets: true, uniform: true, suggestion: null }), scan.id, scan.id);
+  .run(r.siteId, page.id, JSON.stringify({ text: "#ffffff", background: "#562dde", ratio: 7.43, required: 4.5, large: false, meets: true, uniform: true, pixels: 5120, suggestion: null }), scan.id, scan.id);
 // Another company's content that fails on a page, and a link to each report.
 const framed = r.db.prepare("select o.id, o.page_id from occurrences o join issues i on i.id = o.issue_id where o.state = 'open' and i.scored = 1 and o.page_id = ? limit 1").get(page.id) as { id: number };
 r.db.prepare("insert into engine_notes (body) values (?)").run(JSON.stringify([{ engine: "axe", rule: "label", outcome: "failed", message: "Form element has no label", frame: "www.youtube.com" }]));

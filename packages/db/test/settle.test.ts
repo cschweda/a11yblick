@@ -48,7 +48,7 @@ function rig() {
       storePage(db, site, scanId, {
         url: `https://one.test${path}`, status: page.status ?? "scanned", statusReason: null, httpStatus: 200, title: "", timing: {}, network: {}, attempts: 1, rulesFired: [], results: [], engineComparison: [], unmappedRules: [],
         findings: scanned ? findings : [],
-        contrast: page.measured || page.reported ? [{ nodePath: "/contrast[1]", ratio: 8, required: 4.5, meets: true, uniform: true, text: "#000", background: "#fff" }] : [],
+        contrast: page.measured || page.reported ? [{ nodePath: "/contrast[1]", ratio: 8, required: 4.5, meets: true, uniform: true, pixels: 900, text: "#000", background: "#fff" }] : [],
         ...(page.behind ? { popUp: { behind: page.behind, buttons: [], pressed: null } } : {}),
         imageText: { unread: page.unread ?? 0, asked: page.image === "text" ? [{ nodePath: "/text[1]", words: 40, missing: 30, pdf: false }] : [] },
         score: scanned ? { criteria, passed: n("passed"), failed: n("failed"), needsReview: n("needsReview"), notApplicable: 0 } : null,

@@ -1,7 +1,8 @@
 import type { ElementHandle, Page } from "playwright";
 import config from "../../../a11yblick.config.ts";
 import { ratioOf } from "./contrast.ts";
-import { decodePng, encodePng } from "./png.ts";
+import { encodePng, raster } from "./png.ts";
+import type { Raster } from "./png.ts";
 import type { FocusEvidence, FocusSeen } from "./types.ts";
 
 // Keyboard focus, seen (design §5.10).
@@ -28,17 +29,6 @@ export interface Box {
 type Rgb = [number, number, number];
 const GREY: Rgb = [118, 118, 118];
 
-interface Raster {
-  width: number;
-  height: number;
-  rgb: Uint8Array;
-}
-export function raster(png: Buffer): Raster {
-  const pixels = decodePng(png);
-  const rgb = new Uint8Array(pixels.width * pixels.height * 3);
-  for (let y = 0, i = 0; y < pixels.height; y++) for (let x = 0; x < pixels.width; x++, i += 3) rgb.set(pixels.at(x, y), i);
-  return { width: pixels.width, height: pixels.height, rgb };
-}
 const pixel = (r: Raster, i: number): Rgb => [r.rgb[i * 3]!, r.rgb[i * 3 + 1]!, r.rgb[i * 3 + 2]!];
 const differs = (a: Raster, b: Raster, i: number) => Math.max(...[0, 1, 2].map((k) => Math.abs(a.rgb[i * 3 + k]! - b.rgb[i * 3 + k]!))) >= difference;
 

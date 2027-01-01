@@ -308,12 +308,12 @@ describe("the public summary", () => {
     const verified = (await (await call("/api/public/verification")).json()) as { report: object };
     expect(Object.keys(verified).sort()).toEqual(["record", "report"]);
     expect(Object.keys(verified.report).sort()).toEqual(["breakages", "by", "outside"]);
-    expect(await (await call("/verification")).text()).not.toMatch(/Site A|Passes given by a person/);
+    expect(await (await call("/verification")).text()).not.toMatch(/Site A|Passes given by a person|contrastCheck|measured again on/);
     expect((await call("/api/verification")).status).toBe(401);
     const forReader = await call("/api/verification", { as: who.admin });
     expect(forReader.status, await forReader.clone().text()).toBe(200);
     const signedIn = (await forReader.json()) as { passes: Record<string, number> };
-    expect(Object.keys(signedIn.passes).sort()).toEqual(["focusClear", "focusFaint", "judged", "measured", "measuredBelow", "people", "total"]);
+    expect(Object.keys(signedIn.passes).sort()).toEqual(["focusClear", "focusFaint", "judged", "measured", "measuredBelow", "measuredEarlier", "people", "total"]);
     expect((await call("/technical")).status).toBe(200);
     const built = await call("/built");
     expect(built.status).toBe(200);

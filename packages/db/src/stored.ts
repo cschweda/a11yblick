@@ -64,7 +64,7 @@ export function storedNumbers<T>(text: string | null | undefined, ...names: (key
 
 export function storedMeasure(text: string | null | undefined): ContrastMeasure | null {
   const v = storedNumbers<ContrastMeasure>(text, "ratio", "required");
-  return v && typeof v.text === "string" && typeof v.background === "string" && (v.suggestion === null || v.suggestion === undefined || typeof v.suggestion === "string") ? v : null;
+  return v && typeof v.text === "string" && typeof v.background === "string" && (v.written === undefined || typeof v.written === "string") && (v.suggestion === null || v.suggestion === undefined || typeof v.suggestion === "string") ? v : null;
 }
 
 /** What each engine said about an element. */

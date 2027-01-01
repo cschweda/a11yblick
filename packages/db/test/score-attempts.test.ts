@@ -94,7 +94,7 @@ function closed(evidence: string) {
 function contrast(meets: boolean) {
   return page([answer("color-contrast", "cantTell", text, "p"), answer("color-contrast", "passed", text + "/span[1]", "span")],
     { contrast: [{ nodePath: text, text: meets ? "#000000" : "#aaaaaa", background: "#ffffff", ratio: meets ? 21 : 2.32,
-      required: 4.5, large: false, meets, uniform: true, suggestion: null }] });
+      required: 4.5, large: false, meets, uniform: true, pixels: 900, suggestion: null }] });
 }
 
 const bad = () => page([imageFail]);

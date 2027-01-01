@@ -6,6 +6,6 @@ import { sessionOf } from "../utils/http";
 export default heavyHandler(async (event) => {
   const session = sessionOf(event);
   const { db, lib, accounts, auth } = await core();
-  const { by, outside, breakages, spotCheck } = lib.loadVerification() ?? {};
-  return { report: outside && breakages ? { by, outside, breakages } : null, record: lib.publicRecord(auth.recordCheck(accounts)), passes: lib.passCounts(db, auth.visibleSites(accounts, session.user) ?? lib.liveSiteIds(db)), spotCheck: spotCheck ?? null };
+  const { by, outside, breakages, spotCheck, contrastCheck } = lib.loadVerification() ?? {};
+  return { report: outside && breakages ? { by, outside, breakages } : null, record: lib.publicRecord(auth.recordCheck(accounts)), passes: lib.passCounts(db, auth.visibleSites(accounts, session.user) ?? lib.liveSiteIds(db)), spotCheck: spotCheck ?? null, contrastCheck: contrastCheck ?? null };
 });

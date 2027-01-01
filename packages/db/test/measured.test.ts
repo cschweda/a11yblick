@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { finishScan, measuredEnough, openDb, passMeasured, reviewList, setVerdict, siteOverview, siteScore, startScan, storePage, upsertSite, withdrawMeasured } from "../src/index.ts";
+import { finishScan, measuredEnough, openDb, passCounts, passMeasured, reviewList, setVerdict, siteOverview, siteScore, startScan, storePage, upsertSite, withdrawMeasured } from "../src/index.ts";
 import type { ContrastMeasure } from "@a11yblick/scan-core";
 
 // One pass for every contrast item that measured well enough (design §5.9).
@@ -14,7 +14,7 @@ function rig() {
   /** One completed scan that found these items on one page. */
   const scan = (siteId: number, items: Item[]) => {
     const scanId = startScan(db, siteId, { type: "full", trigger: "user", versions: VERSIONS, pagesFound: 1, state: "scanning" });
-    const measure = (item: Item): ContrastMeasure => ({ nodePath: item.at, text: "#000000", background: "#ffffff", ratio: 21, required: 4.5, large: false, meets: true, uniform: true, suggestion: null, ...item.measure });
+    const measure = (item: Item): ContrastMeasure => ({ nodePath: item.at, text: "#000000", background: "#ffffff", ratio: 21, required: 4.5, large: false, meets: true, uniform: true, suggestion: null, pixels: 900, ...item.measure });
     storePage(db, siteId, scanId, {
       url: siteId === site ? "https://one.test/" : "https://two.test/", status: "scanned", statusReason: null, httpStatus: 200, title: "Home", timing: {}, network: {}, attempts: 1, rulesFired: [], results: [], engineComparison: [], unmappedRules: [],
       score: { criteria: [{ criterion: "1.4.3", outcome: "needsReview" }, { criterion: "1.1.1", outcome: "passed" }], passed: 1, failed: 0, needsReview: 1, notApplicable: 0 },
@@ -78,6 +78,27 @@ describe("passing every contrast that measured well enough", () => {
     expect(passMeasured(db, site, "ada@example.org")).toBe(2);
     expect(withdrawMeasured(db, site)).toBe(2);
     expect(verdicts()).toEqual({ a: "unreviewed", b: "unreviewed", own: "pass" });
+  });
+
+  it("never covers a measurement made the earlier way, which could take faded text for solid, and says so", () => {
+    const { db, site, scan, verdicts } = rig();
+    scan(site, [{ at: "earlier", measure: { pixels: undefined } }, { at: "reported-earlier", label: "low-trust-review", measure: { pixels: undefined } }, { at: "now" }]);
+    expect(measuredEnough(db, site)).toMatchObject({ waiting: { items: 1 }, reported: { items: 0 }, left: { earlier: { elements: 2, items: 2 }, picture: { items: 0 }, short: { items: 0 }, unmeasured: { items: 0 } } });
+    expect(passMeasured(db, site, "ada@example.org")).toBe(1);
+    expect(passMeasured(db, site, "ada@example.org", { reported: true, reason: "Looked at." })).toBe(0);
+    expect(verdicts()).toEqual({ earlier: "unreviewed", "reported-earlier": "unreviewed", now: "pass" });
+    expect(passCounts(db, [site])).toMatchObject({ measured: 1, measuredEarlier: 0 });
+  });
+
+  it("opens a pass again when the new measurement finds the text faded", () => {
+    const { db, site, scan, verdicts } = rig();
+    scan(site, [{ at: "a" }, { at: "b" }]);
+    passMeasured(db, site, "ada@example.org");
+    db.exec("update review_items set measured = json_remove(measured, '$.pixels')"); // as passed before 1.0.112
+    expect(passCounts(db, [site])).toMatchObject({ measured: 2, measuredEarlier: 2 });
+    scan(site, [{ at: "a" }, { at: "b", measure: { text: "#989898", written: "#000000", ratio: 2.88, meets: false } }]);
+    expect(verdicts()).toEqual({ a: "pass", b: "unreviewed" });
+    expect(passCounts(db, [site])).toMatchObject({ measured: 1, measuredEarlier: 0 });
   });
 
   it("says what is left out, and why, each element in one place", () => {

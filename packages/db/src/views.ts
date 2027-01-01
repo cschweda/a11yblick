@@ -1701,16 +1701,19 @@ export function setVerdict(db: Db, itemId: number, verdict: "unreviewed" | "pass
 }
 
 // What may be passed on its measurement (§5.9): the background is one plain
-// colour, and the ratio meets WCAG 1.4.3. Over a picture or gradient a person
-// looks: it is measured at a few points only, and a worse one can be missed.
+// colour, the ratio meets WCAG 1.4.3, and it was measured at every pixel behind
+// the words with both colours as drawn (`pixels`, since 1.0.112): an earlier
+// measurement could take faded text for solid. Over a picture or gradient a
+// person looks: how well words read there is more than a ratio.
 const CONTRAST = "r.site_id = ? and r.present = 1 and r.check_id = 'color-contrast'";
 const PLAIN = "json_extract(case when json_valid(r.measured) then r.measured end, '$.uniform') = 1";
 /** An engine behind the score called it a failure: `reportedFailure`, in SQL. */
 const REPORTED = "(r.agreement = 'low-trust-review' or r.agreement like '%-failed-%')";
 /** The engines could not tell, and none called it a failure. */
-const ENOUGH = `${CONTRAST} and ${NOT_FRAMED} and r.agreement = 'needs-review' and r.measured_meets = 1 and ${PLAIN}`;
+const SEEN_WHOLE = "json_extract(case when json_valid(r.measured) then r.measured end, '$.pixels') > 0";
+const ENOUGH = `${CONTRAST} and ${NOT_FRAMED} and r.agreement = 'needs-review' and r.measured_meets = 1 and ${PLAIN} and ${SEEN_WHOLE}`;
 /** An engine called it a failure, and it measures well enough. */
-const REPORTED_ENOUGH = `${CONTRAST} and ${NOT_FRAMED} and ${REPORTED} and r.measured_meets = 1 and ${PLAIN}`;
+const REPORTED_ENOUGH = `${CONTRAST} and ${NOT_FRAMED} and ${REPORTED} and r.measured_meets = 1 and ${PLAIN} and ${SEEN_WHOLE}`;
 
 interface HowMany {
   elements: number;
@@ -1721,8 +1724,8 @@ export interface MeasuredEnough {
   waiting: HowMany & { shown: string };
   /** the same, but an engine called it a failure: passing these takes a written reason */
   reported: HowMany & { shown: string };
-  /** contrast not judged that no bulk pass covers: measured too low, over a picture or gradient, not measured */
-  left: { short: HowMany; picture: HowMany; unmeasured: HowMany };
+  /** contrast not judged that no bulk pass covers: measured too low, over a picture or gradient, measured the earlier way, not measured */
+  left: { short: HowMany; picture: HowMany; earlier: HowMany; unmeasured: HowMany };
   /** passed that way, and standing */
   passed: HowMany;
 }
@@ -1738,6 +1741,7 @@ export function measuredEnough(db: Db, siteId: number): MeasuredEnough {
     left: {
       short: count(`${CONTRAST} ${open} and r.measured_meets = 0`),
       picture: count(`${CONTRAST} ${open} and r.measured_meets = 1 and ${PLAIN} is not 1`),
+      earlier: count(`${CONTRAST} ${open} and r.measured_meets = 1 and ${PLAIN} and ${SEEN_WHOLE} is not 1`),
       unmeasured: count(`${CONTRAST} ${open} and r.measured_meets is null`),
     },
     passed: count("r.site_id = ? and r.present = 1 and r.basis = 'measured'"),
@@ -2643,7 +2647,7 @@ export function exportReview(db: Db, siteId: number, filter: ReviewFilter = {}, 
     for (const batch of once ? reviewGroupParts(db, siteId, filter) : [reviewItems(db, siteId, filter)]) {
       for (const r of batch as Iterable<ReviewRow & Partial<ReviewGroup>>) {
         const help = checkHelp(r.check, m.checks[r.check]?.title ?? r.title);
-        yield [site?.name ?? "", r.url, r.pagesTotal ?? 1, (r.pages ?? []).map((p) => p.url).filter((url) => url !== r.url), r.criteria, r.check, r.title, WHY_UNCERTAIN[r.agreement] ?? r.agreement, help.wrong, help.fix, placeOf(r.nodePath, r.notes), r.snippet ?? "", r.measured ? `${r.measured.ratio}:1, ${r.measured.required}:1 needed` : "", r.focus ? (FOCUS_SEEN[r.focus.seen] ?? "") : "", saidOf(r.notes), r.verdict === "unreviewed" ? "not judged" : r.verdict, r.reviewer ?? "", r.note ?? "", help.url];
+        yield [site?.name ?? "", r.url, r.pagesTotal ?? 1, (r.pages ?? []).map((p) => p.url).filter((url) => url !== r.url), r.criteria, r.check, r.title, WHY_UNCERTAIN[r.agreement] ?? r.agreement, help.wrong, help.fix, placeOf(r.nodePath, r.notes), r.snippet ?? "", r.measured ? `${r.measured.ratio}:1, ${r.measured.required}:1 needed${typeof r.measured.written === "string" ? `; drawn as ${r.measured.text}, where its color alone would be ${r.measured.written}` : ""}` : "", r.focus ? (FOCUS_SEEN[r.focus.seen] ?? "") : "", saidOf(r.notes), r.verdict === "unreviewed" ? "not judged" : r.verdict, r.reviewer ?? "", r.note ?? "", help.url];
       }
     }
   }
@@ -2700,6 +2704,8 @@ export interface PassCounts {
   /** contrast a11yblick measured itself: how many meet the limit, and how many do not */
   measured: number;
   measuredBelow: number;
+  /** of those that meet it, how many still rest on a measurement from before 1.0.112 (design §5.9) */
+  measuredEarlier: number;
   /** keyboard focus: a clear change was measured, or only a faint one or none */
   focusClear: number;
   focusFaint: number;
@@ -2714,6 +2720,7 @@ export function passCounts(db: Db, siteIds: number[]): PassCounts {
       .prepare(
         `select count(*) as total, count(distinct reviewer) as people,
                 count(case when measured_meets = 1 then 1 end) as measured, count(case when measured_meets = 0 then 1 end) as measuredBelow,
+                count(case when measured_meets = 1 and json_extract(case when json_valid(measured) then measured end, '$.pixels') is null then 1 end) as measuredEarlier,
                 count(case when measured_meets is null and focus_seen = 'clear' then 1 end) as focusClear,
                 count(case when measured_meets is null and focus_seen in ('faint', 'none') then 1 end) as focusFaint,
                 count(case when measured_meets is null and coalesce(focus_seen, '') not in ('clear', 'faint', 'none') then 1 end) as judged

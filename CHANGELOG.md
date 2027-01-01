@@ -6,6 +6,31 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+## [1.0.112] - 2027-01-01
+
+### Added
+
+- **The boxes for the six-digit code show that the code is being checked.** As soon as the sixth digit is in, a turning ring and “Checking the code…” stand under them, then “Code accepted. Signing in…”. A wrong code is still reported above the boxes. Screen readers are told the same.
+
+### Fixed
+
+- **Text that is faded by something other than its color was measured as if it were not.** Where the engines cannot tell the contrast of a text, a11yblick measures it for the person who judges. It took the color of the text from the style sheet, so black text made pale by opacity, a filter or a layer over it could measure 21 to 1 where it was under 3 to 1. Both colors are now read from the page as drawn.
+- **The background is read at every pixel behind the words, and only there.** It was read at fifteen points of the whole box, so a narrow dark band could be missed, and a picture beside the words could count against them.
+- **An outline or a shadow round the letters is compared with the letters too,** and the lowest ratio counts.
+- **See-through gray text was measured paler or brighter than it is.** Its transparency was taken into account twice.
+- **Labels inside drawings (SVG) that only Alfa asked about are measured.** They were not found.
+
+### Changed
+
+- **“Pass all” for contrast covers only what was measured the new way.** What was measured earlier and not judged yet is counted apart until its page is tested again. A pass already given stands until a scan measures it; if the new measurement falls short, the question is open again, and says who had passed it.
+- **Needs review says how many pixels were compared, and when a text is drawn in another color than its own.** The spreadsheet says the second too.
+- **Score verification has a record of every pass that rested on the earlier measurement, measured again.** It is shown to people who are signed in.
+- **The documentation names three kinds of text whose contrast no engine looks at:** the hint inside an empty field, words added by a style sheet, and text under the pointer.
+
+### Scoring
+
+The formula is unchanged (6), and no test’s result changes. Of the 1,781 passes that rested on the earlier measurement, 1,778 meet the limit when measured the new way, none falls short, and 3 have no text to measure. Those 3, and 10 labels of a map that its lines cross, are asked again at the next scan of their pages. Until a person has judged them, the scores of the two sites they are on can be slightly lower.
+
 ## [1.0.111] - 2026-12-31
 
 ### Added

@@ -26,6 +26,16 @@ Of the {coverage.criteria} WCAG 2.1 Level A and AA requirements that a11yblick k
   {coverage.untested.map((c) => <li>{c.id} {c.title} (Level {c.level})</li>)}
 </ul>
 
+## Contrast that no engine looks at
+
+The tests cover contrast of ordinary text. In a trial on January 1, 2027, neither engine reported the following, although the text was too pale, so a person has to look at it:
+
+- the gray hint inside an empty form field (placeholder text);
+- words that a style sheet adds to the page;
+- text as it looks when the pointer is over it.
+
+Text over a picture, where the engines cannot tell, is measured and given to a person to judge. The measurement uses both colors as they are drawn and every pixel behind the words.
+
 ## Review by a person
 
 {human.reader.text}

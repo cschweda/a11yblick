@@ -13,7 +13,8 @@ interface Report {
 }
 interface Spot { on: string; looked: number; odd: number; random: number; wrong: number }
 const me = useMe();
-const { data } = await usePageData<{ report: Report | null; record: PublicRecord | null; passes?: PassCounts; spotCheck?: Spot | null }>(me.value ? "/api/verification" : "/api/public/verification");
+interface ContrastCheck { on: string; passes: number; pages: number; meets: number; varies: number; short: number; notMeasured: number; lowest: number; pixels: number; faded: number; fadedSeen: number }
+const { data } = await usePageData<{ report: Report | null; record: PublicRecord | null; passes?: PassCounts; spotCheck?: Spot | null; contrastCheck?: ContrastCheck | null }>(me.value ? "/api/verification" : "/api/public/verification");
 const source = useSource();
 const r = computed(() => data.value.report);
 const sum = (key: "failed" | "asked" | "repaired" | "missed") => r.value?.breakages.rows.reduce((n, row) => n + row[key], 0) ?? 0;
@@ -89,13 +90,20 @@ const p = computed(() => data.value.passes);
       <h2 id="pass-h">Passes given by a person</h2>
       <p>What the engines cannot decide waits for a person. On the sites you can see, <strong>{{ plural(p.total, "answer") }} of “pass”</strong> {{ p.total === 1 ? "stands" : "stand" }} now, given by {{ plural(p.people, "person", "people") }}. This section is shown only to people who are signed in.</p>
       <dl class="facts">
-        <div><dt>Contrast, measured</dt><dd class="figure">{{ fmtInt(p.measured) }}</dd><dd class="small muted">a11yblick measured the colors, and they meet the limit</dd></div>
+        <div><dt>Contrast, measured</dt><dd class="figure">{{ fmtInt(p.measured) }}</dd><dd class="small muted">a11yblick measured the colors, and they meet the limit<template v-if="p.measuredEarlier">; {{ fmtInt(p.measuredEarlier) }} of them not measured since version 1.0.112 changed the method</template></dd></div>
         <div><dt>Contrast, measured below the limit</dt><dd class="figure">{{ fmtInt(p.measuredBelow) }}</dd><dd class="small muted">the pass and the measurement disagree</dd></div>
         <div><dt>Keyboard focus, clear</dt><dd class="figure">{{ fmtInt(p.focusClear) }}</dd><dd class="small muted">a clear change was measured when the element had focus</dd></div>
         <div><dt>Keyboard focus, faint or none</dt><dd class="figure">{{ fmtInt(p.focusFaint) }}</dd><dd class="small muted">rests on what the person saw</dd></div>
         <div><dt>Nothing measured</dt><dd class="figure">{{ fmtInt(p.judged) }}</dd><dd class="small muted">rests on the person’s judgment alone</dd></div>
       </dl>
       <p style="margin-top: 1.25rem">Many passes were given to a group at once, after a11yblick had measured each member of the group. A pass never adds a passed test that no engine reported, and it can be withdrawn. Who gave each one, and when, is under Manual approvals on each site.</p>
+      <div v-if="data.contrastCheck">
+        <h3>Every pass on measured contrast, measured again on {{ fmtDate(data.contrastCheck.on, "UTC", "date") }}</h3>
+        <p>Until version 1.0.112 the measurement took the color of the text from the style sheet and compared it with fifteen points of the background. Text faded by something else, such as opacity or a layer over it, could be measured as if it were not faded, and “pass all” relies on the measurement. The fault was found on January 1, 2027, while the method was compared with that of another tool.</p>
+        <p>The method now reads both colors from the page as drawn, at every pixel behind the words. All {{ fmtInt(data.contrastCheck.passes) }} passes that rested on the earlier measurement were then measured again on the live pages, {{ fmtInt(data.contrastCheck.pages) }} in number. <strong>{{ fmtInt(data.contrastCheck.meets) }} meet the limit.</strong> {{ fmtInt(data.contrastCheck.short) }} fell short, and {{ fmtInt(data.contrastCheck.notMeasured) }} could not be measured: they are fields that show no text of their own. The lowest ratio was {{ data.contrastCheck.lowest }} to 1, among {{ fmtInt(data.contrastCheck.pixels) }} pixels.</p>
+        <p>{{ fmtInt(data.contrastCheck.varies) }} of those that meet the limit stand on a background that is not one plain color: labels of a map, crossed by its lines. Such a text is for a person to judge. These and the fields that could not be measured, {{ fmtInt(data.contrastCheck.varies + data.contrastCheck.notMeasured) }} in all, are asked again when a scan next tests their pages, and count as not yet passed until a person has judged them.</p>
+        <p>To show that the method would have seen the fault, each text was then faded on purpose, in the copy of the page that was being tested. It reported {{ fmtInt(data.contrastCheck.fadedSeen) }} of {{ fmtInt(data.contrastCheck.faded) }} as too faint. The check was run by an AI model with a <a :href="source('corpus/verification/contrast-passes.ts')" rel="noopener noreferrer">published script</a>, and not by an independent person. It concerns contrast only, as the pages were on that day.</p>
+      </div>
       <p v-if="data.spotCheck"><strong>Spot check of {{ fmtDate(data.spotCheck.on, "UTC", "date") }}:</strong> {{ data.spotCheck.looked }} passes about keyboard focus were looked at again, {{ data.spotCheck.odd }} because the measurement was faint or missing and {{ data.spotCheck.random }} at random. {{ data.spotCheck.wrong === 0 ? "None was found to be wrong." : `${data.spotCheck.wrong} were found to be wrong.` }} The second look was by an AI model, from pictures and in a browser, and not by a second person.</p>
     </section>
 

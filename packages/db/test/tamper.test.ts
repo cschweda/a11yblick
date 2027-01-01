@@ -102,7 +102,7 @@ describe("what the screens show, compared with the ledger", () => {
 
   it("counts what the passes people gave rest on", () => {
     const { db } = rig();
-    expect(passCounts(db, [1])).toEqual({ total: 0, people: 0, measured: 0, measuredBelow: 0, focusClear: 0, focusFaint: 0, judged: 0 });
+    expect(passCounts(db, [1])).toEqual({ total: 0, people: 0, measured: 0, measuredBelow: 0, measuredEarlier: 0, focusClear: 0, focusFaint: 0, judged: 0 });
     db.exec("update review_items set verdict = 'pass', reviewer = 'ada@example.org', measured_meets = case page_id when 1 then 1 else 0 end");
     expect(passCounts(db, [1])).toMatchObject({ total: 2, people: 1, measured: 1, measuredBelow: 1, judged: 0 });
     expect(passCounts(db, [])).toMatchObject({ total: 0 });
