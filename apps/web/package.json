@@ -14,7 +14,7 @@
   "dependencies": {
     "@a11yblick/db": "workspace:*",
     "@a11yblick/scan-core": "workspace:*",
-    "@fontsource-variable/archivo": "5.3.1",
+    "@fontsource-variable/archivo": "6.0.1",
     "@fontsource/archivo-black": "5.3.1",
     "uqr": "0.1.3"
   },
