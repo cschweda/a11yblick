@@ -6,6 +6,10 @@ Any release that changes scores says so under **Scoring**, with the reason.
 
 ## [Unreleased]
 
+### Security
+
+- Five packages that only the build uses (node-forge, glob, minimatch, tar, @isaacs/nonrecursive-glob-match) are raised to versions without published advisories: 20 advisories, 6 of them high. None of these packages is in the app that runs, whose own packages had no known advisory.
+
 ## [1.0.112] - 2027-01-01
 
 ### Added
