@@ -35,6 +35,15 @@ Two exceptions keep the union accurate:
 - **Low-trust rules.** A rule that fails W3C test cases which should pass is marked low-trust. Alone, it can only ask a question.
 - **W3C exceptions.** Where an engine fails an element that the W3C's own rule for the same check passes, the W3C's rule decides. The list is in `rule-map/exceptions.json`, with a reason for each.
 
+## How contrast is measured where the engines cannot tell
+
+The measurement is evidence for the person who judges. It never makes a check pass or fail.
+
+- **Two pictures are taken with the text hidden:** one of what lies behind it, and one with the place of the words painted in the text's own color. Opacity, a filter or a layer in front changes that paint as it changes the text, so the second picture holds the color a reader sees.
+- **Every pixel behind the words is compared,** and the lowest ratio counts. An outline or a shadow around the letters is compared with them too.
+- **Pixels that something else covers are left out,** and so is the soft edge of what covers them.
+- **Where nothing reliable can be read, no ratio is given:** the text is covered, has no one color, or lies over something that moves.
+
 ## Two checks of its own
 
 They can only add failures: an image whose only description is its file name, and a page that sets only one of text color and background color.
