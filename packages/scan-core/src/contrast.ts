@@ -256,19 +256,19 @@ async function look(page: Page, element: Handle, { paint, round }: Facts, view: 
     const light = await shot("#fff", true);
     const through = new Float32Array(width * height);
     for (let i = 0; i < through.length; i++) through[i] = Math.max(0, ...[0, 1, 2].map((k) => light.rgb[i * 3 + k]! - dark.rgb[i * 3 + k]!)) / 255;
-    // None at all: cut off or covered. Much less than a few pixels away: the
-    // soft edge of what covers it, or a sliver of it. A layer that lies over
-    // the words in earnest is wider than that, and counts.
-    const counts = wanted.slice();
+    // Next to none: cut off or covered. Covered in part, with a pixel that is
+    // clear or covered no more than two away: the soft edge of what lies
+    // there, or a sliver of it. Covered in part and further in than that, the
+    // words are faded by what lies over them, and it counts.
     const most = through.reduce((x, y) => Math.max(x, y), 0);
+    const state = Uint8Array.from(through, (t) => (most < 0.01 || t < most / 20 ? 0 : t >= most * 0.95 ? 2 : 1));
     for (let i = 0; i < wanted.length; i++) {
       if (i % 4096 === 0) inTime(until);
-      if (!wanted[i]) continue;
-      if (through[i]! < 0.01) counts[i] = 0;
+      if (!wanted[i] || state[i] === 2) continue;
+      if (state[i] === 0) wanted[i] = 0;
       const [column, row] = [i % width, Math.floor(i / width)];
-      for (let y = Math.max(0, row - 2); counts[i] && y <= Math.min(height - 1, row + 2); y++) for (let x = Math.max(0, column - 2); x <= Math.min(width - 1, column + 2); x++) if (through[y * width + x]! - through[i]! > most / 20) counts[i] = 0;
+      for (let y = Math.max(0, row - 2); wanted[i] && y <= Math.min(height - 1, row + 2); y++) for (let x = Math.max(0, column - 2); x <= Math.min(width - 1, column + 2); x++) if (state[y * width + x] !== 1) wanted[i] = 0;
     }
-    wanted.set(counts);
   }
 
   let first = -1;
