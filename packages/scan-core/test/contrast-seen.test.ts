@@ -1,3 +1,5 @@
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { chromium } from "playwright";
 import type { Browser } from "playwright";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -208,6 +210,31 @@ describe("a page that means harm", () => {
       expect(await page.$eval("#long", (el) => el.getAttribute("style"))).toBe("width:1200px;background:linear-gradient(90deg,#fff,#aaf)");
     } finally {
       await page.close();
+    }
+  });
+});
+
+describe("a page whose security policy forbids style attributes", () => {
+  it("has its text back afterwards, and a style the policy refused stays refused", async () => {
+    const server = createServer((request, response) => {
+      const css = request.url === "/s.css";
+      response.writeHead(200, { "content-type": css ? "text/css" : "text/html", "content-security-policy": "default-src 'self'" });
+      response.end(css ? ".g{background:linear-gradient(90deg,#fff,#ddd)}" : '<!doctype html><link rel="stylesheet" href="/s.css"><div class="g"><p id="it">Plain words to read</p><p id="refused" style="color: red">More words to read</p></div>');
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    const page = await browser.newPage();
+    try {
+      await page.goto(`http://127.0.0.1:${(server.address() as AddressInfo).port}/`);
+      // As a script of the page's own does it, which the policy allows.
+      await page.evaluate(() => void ((document.getElementById("it") as HTMLElement).style.color = "rgb(0, 0, 200)"));
+      const colours = () => page.evaluate(() => ["it", "refused"].map((id) => getComputedStyle(document.getElementById(id)!).color));
+      const before = [await colours(), await page.content()];
+      expect(before[0]).toEqual(["rgb(0, 0, 200)", "rgb(0, 0, 0)"]);
+      expect(await measureContrast(page, ["it", "refused"].map((id) => ({ nodePath: id, selector: `#${id}` })))).toHaveLength(2);
+      expect([await colours(), await page.content()]).toEqual(before);
+    } finally {
+      await page.close();
+      await new Promise((done) => server.close(done));
     }
   });
 });

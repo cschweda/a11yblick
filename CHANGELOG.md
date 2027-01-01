@@ -27,6 +27,7 @@ Any release that changes scores says so under **Scoring**, with the reason.
 - **An outline or a shadow round the letters is compared with the letters too,** and the lowest ratio counts.
 - **See-through gray text was measured paler or brighter than it is.** Its transparency was taken into account twice.
 - **Labels inside drawings (SVG) that only Alfa asked about are measured.** They were not found.
+- **A text with a style of its own stayed hidden after it was measured, on a site whose Content-Security-Policy forbids style attributes.** It is shown again, as it was. What was done on the page after the measurement, such as its picture, could miss that text.
 
 ### Changed
 
