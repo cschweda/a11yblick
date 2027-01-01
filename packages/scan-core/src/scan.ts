@@ -7,7 +7,7 @@ import { compareEngines } from "./engine-compare.ts";
 import { crossCheck } from "./cross-check.ts";
 import { seeFocus } from "./focus.ts";
 import type { Box } from "./focus.ts";
-import { measureContrast, measureOnPhone } from "./contrast.ts";
+import { measureContrast, measureOnPhone, selectorOf } from "./contrast.ts";
 import type { ContrastTarget } from "./contrast.ts";
 import { engines, ruleKey } from "./engines/index.ts";
 import { merge } from "./merge.ts";
@@ -115,7 +115,7 @@ interface Stabilized {
  * through again: otherwise its lazy images would never load, and whether they
  * did would depend on how fast the machine was.
  */
-async function stabilize(page: Page, network: Network): Promise<Stabilized> {
+export async function stabilize(page: Page, network: Network): Promise<Stabilized> {
   let deadline = performance.now() + NETWORK_CAP_MS;
   const total: Stabilized = { stable: false, waitedMs: 0, mutations: 0, pendingRequests: 0 };
   let passes = 0;
@@ -614,7 +614,7 @@ async function scanThrough(browser: Browser, url: string, options: ScanOptions, 
       for (const finding of result.findings) {
         if (finding.check !== "color-contrast" || finding.outcome !== "needsReview" || !finding.nodePath) continue;
         // axe-core's own selector when it has one; else the element's path, which is an XPath.
-        unsure.push({ nodePath: finding.nodePath, selector: selectors.get(finding.nodePath) ?? `xpath=${finding.nodePath}` });
+        unsure.push({ nodePath: finding.nodePath, selector: selectors.get(finding.nodePath) ?? selectorOf(finding.nodePath) });
       }
       if (unsure.length) {
         const measured = await measureContrast(page, unsure).catch(() => []);

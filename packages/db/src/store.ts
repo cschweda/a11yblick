@@ -69,6 +69,8 @@ export interface SiteRow {
   stale_days: number;
   /** JSON: the results outside WCAG 2.1 A and AA this site shows (design §7.7) */
   also_show: string;
+  /** what kind of thing it is: a JSON list, from `siteTags` in the config file */
+  tags: string;
   concurrency: number | null;
   created_at: string;
 }

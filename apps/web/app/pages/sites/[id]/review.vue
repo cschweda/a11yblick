@@ -106,7 +106,8 @@ const left = computed(() => {
   if (!l) return [];
   return [
     { n: l.short.elements, says: "measured below what WCAG asks for", to: { query: { measured: "fails" } } },
-    { n: l.picture.elements, says: "over a picture or gradient, where a worse spot can be missed", to: null },
+    { n: l.picture.elements, says: "over a picture or gradient, where how well the words read is for a person to say", to: null },
+    { n: l.earlier.elements, says: "measured the earlier way, before version 1.0.112, which could miss faded text; the next scan that tests their page measures them again", to: { query: { measured: "meets" } } },
     { n: l.unmeasured.elements, says: "not measured", to: { query: { measured: "none" } } },
   ].filter((x) => x.n > 0);
 });
@@ -312,7 +313,7 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
     <section v-if="!narrowed && data.enough && (data.enough.waiting.items || data.enough.reported.items || data.enough.passed.items)" class="section panel noprint" aria-labelledby="enough-h">
       <h2 id="enough-h" tabindex="-1">Pass all contrast that measured well enough</h2>
       <template v-if="data.enough.waiting.items">
-        <p>{{ plural(data.enough.waiting.elements, "element") }}, standing for {{ plural(data.enough.waiting.items, "item") }}: the engines could not tell, the text is on one plain color, and the measured ratio meets WCAG 1.4.3. <NuxtLink :to="{ query: { measured: 'meets' } }">Look through the measurements</NuxtLink></p>
+        <p>{{ plural(data.enough.waiting.elements, "element") }}, standing for {{ plural(data.enough.waiting.items, "item") }}: the engines could not tell, the text is on one plain color, and the lowest ratio at any pixel behind the words meets WCAG 1.4.3. <NuxtLink :to="{ query: { measured: 'meets' } }">Look through the measurements</NuxtLink></p>
         <UButton v-if="!asking" id="ask-measured" type="button" size="lg" @click="setAsking(true)">{{ data.enough.waiting.elements === 1 ? "Pass this 1 element" : `Pass all ${plural(data.enough.waiting.elements, "element")}` }}</UButton>
         <div v-else>
           <p><strong>Record a pass for all of them, under your name?</strong> No engine’s result changes. A check that an engine passed is counted as passed once every question about it is judged a pass. If these are the last things waiting, and nothing failed, the site reaches 100. If a later scan no longer measures one as enough, it comes back here. You can take them all back.</p>
@@ -528,9 +529,10 @@ const about = (r: ReviewRow & Partial<ReviewGroup>) => `${r.title}, ${r.nodePath
                   <strong class="num">Measured {{ r.measured.ratio.toFixed(2) }}:1.</strong>
                   WCAG asks {{ r.measured.required }}:1 for {{ r.measured.large ? "large" : "this size of" }} text: <strong>{{ r.measured.meets ? "it meets that" : "it falls short" }}</strong>.
                   Text <span class="mono">{{ r.measured.text }}</span> on <span class="mono">{{ r.measured.background }}</span><template v-if="!r.measured.uniform">, the least favorable point of a picture or gradient</template>.
+                  <template v-if="r.measured.written"> The color set for the text would be <span class="mono">{{ r.measured.written }}</span> there. Something else changes it: opacity, a filter, blending, or a layer over it. Look for that first; another text color would be changed too.</template>
                   <template v-if="r.measured.phoneWidth"> Measured in the phone layout ({{ r.measured.phoneWidth }} pixels wide): it is not on the page on a wide screen.</template>
                   <template v-if="r.measured.suggestion"> <span class="mono">{{ r.measured.suggestion }}</span> would meet it.</template>
-                  <span class="muted"> A measurement from the page as drawn, for your judgment; it is not a result.</span>
+                  <span class="muted"><template v-if="r.measured.pixels"> The lowest of {{ fmtInt(r.measured.pixels) }} pixels behind the words, with both colors as drawn.</template><template v-else> Measured the earlier way: at fifteen points, with the text color taken from the style sheet.</template> For your judgment; it is not a result.</span>
                 </span>
               </div>
               <NotesFold :site-id="id" :about="`review:${r.id}`" :what="about(r)" :count="r.notesOn" />

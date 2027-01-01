@@ -40,7 +40,7 @@ export { reports as voicecapReports } from "./voicecap-fetch.ts";
 export type { Report as VoicecapReport } from "./voicecap-fetch.ts";
 export { exportReadings, keepReading, pageKey, pageReading, parseReading, readingsKept, siteReadings } from "./voicecap.ts";
 export type { PageReading, Reading, ReadPage, Review, Sample, SiteReadings } from "./voicecap.ts";
-export { getSite, siteIds, liveSiteIds, createSite, updateSite, deleteSite, purgeDeletedSites } from "./sites.ts";
+export { getSite, siteIds, liveSiteIds, createSite, updateSite, deleteSite, purgeDeletedSites, tagsOf } from "./sites.ts";
 export type { SiteSettings } from "./sites.ts";
 export { nameSites, siteNames, slugFrom } from "./site-names.ts";
 export { requestSpotCheck, getSpotCheck, recentSpotChecks, claimSpotCheck, finishSpotCheck, SPOT_CHECKS_AT_ONCE, requestPageCheck, recentPageChecks, PAGE_CHECKS_PER_HOUR } from "./spot.ts";

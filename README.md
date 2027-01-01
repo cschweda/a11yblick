@@ -266,6 +266,18 @@ a11yblick is audited by a red team (attack it) and a blue team (fix what was fou
 
 Faults found outside a red team and blue team audit, for example by an automated review of new code.
 
+**January 1, 2027: The time a scanned page can take from the contrast measurement** (version 1.0.112, commit `953e1c38`, committed January 1, 2027 at 17:30 UTC)
+
+1 findings: 1 fixed, 0 mitigated, 0 accepted, 0 still open.
+
+Version 1.0.112 changes how the contrast of text is measured. An automated review of the code, before the release, found that a scanned page could have made one measurement last far longer than the time set for it.
+
+The number of colors and pieces of text that a page can hand to the measurement is now limited outside the page, and the time is checked while it runs. An element past a limit is left unmeasured, for a person to judge. No released version had the fault.
+
+| # | Severity | Finding | Mitigation | Status |
+|---|---|---|---|---|
+| 01 | Medium | **A page could keep the scanner busy past its time limit.** The measurement compares the letters with the color of every shadow or outline round them. A page decides how many there are, and the time limit was checked only between one element and the next. A page made to do harm could have given one text many thousands of shadows and held up the scan of a site. It could not have read or changed anything by it. | A text with more than 8 such colors, or more than 2,000 pieces, is not measured. The time limit is checked before each picture and during the comparison of its pixels. A test scans such a page. | Fixed |
+
 **December 31, 2026: The link for a forgotten password, asked for on the sign-in page** (version 1.0.108, commit `33f8755f`, committed December 31, 2026 at 18:12 UTC)
 
 3 findings: 1 fixed, 1 mitigated (02), 1 accepted (03), 0 still open.

@@ -1,6 +1,7 @@
 import type { ElementHandle, Page } from "playwright";
 import config from "../../../a11yblick.config.ts";
-import { keep, raster } from "./focus.ts";
+import { keep } from "./focus.ts";
+import { raster } from "./png.ts";
 import type { Box } from "./focus.ts";
 import type { UnreadPicture } from "./types.ts";
 

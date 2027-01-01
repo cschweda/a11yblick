@@ -25,7 +25,7 @@ import type { PublicFile } from "./files.ts";
 import type { IsArchived, IsExternal } from "./file-servers.ts";
 import { judged, PAGE_GONE, reportedFailure, ruleChanged, ruleStep, SET_ASIDE, siteScore, thirdPartyWaits } from "./store.ts";
 import type { EngineNote, Pair, SiteScore } from "./store.ts";
-import { BEYOND } from "./sites.ts";
+import { BEYOND, tagsOf } from "./sites.ts";
 import type { Beyond } from "./sites.ts";
 import { isSlug } from "./site-names.ts";
 
@@ -200,6 +200,8 @@ export interface SiteSummary {
   id: number;
   name: string;
   baseUrl: string;
+  /** what kind of thing it is, from `siteTags` in the config file */
+  tags: string[];
   score: number | null;
   /** the score covers only the pages that were read (§7.3) */
   provisional: boolean;
@@ -313,13 +315,13 @@ const coveredScore = (db: Db, siteId: number): CoveredScore => ({ ...scoreShown(
 export const embeddedTests = (db: Db, siteId: number): EmbeddedTests => countEmbedded(db, siteId, () => latestPages(db, siteId).filter((p) => p.included));
 
 export function siteSummaries(db: Db, visible: number[] | null): SiteSummary[] {
-  const rows = db.prepare("select id, name, base_url from sites where deleting_at is null order by name collate nocase").all() as { id: number; name: string; base_url: string }[];
+  const rows = db.prepare("select id, name, base_url, tags from sites where deleting_at is null order by name collate nocase").all() as { id: number; name: string; base_url: string; tags: string }[];
   return rows
     .filter((row) => visible === null || visible.includes(row.id))
     .map((row) => {
       const score = siteScore(db, row.id);
       const trend = (db.prepare("select at, score from (select id, at, score from score_history where site_id = ? and id >= ? order by id desc limit 20) order by id").all(row.id, ruleStep(db, row.id)) as { at: string; score: number | null }[]).map((r) => ({ at: r.at, score: r.score }));
-      return { id: row.id, name: row.name, baseUrl: row.base_url, score: score.score, provisional: score.provisional, pagesNotRead: score.pagesNotRead, pagesSetAside: score.pagesSetAside, why: score.why, held: score.held, waiting: score.waiting, pagesCovered: score.pagesCovered, pagesIncluded: score.pagesIncluded, files: filesLinked(db, row.id), openIssues: openByOwner(db, row.id), failing: failing(db, row.id), trend };
+      return { id: row.id, name: row.name, baseUrl: row.base_url, tags: tagsOf(row.tags), score: score.score, provisional: score.provisional, pagesNotRead: score.pagesNotRead, pagesSetAside: score.pagesSetAside, why: score.why, held: score.held, waiting: score.waiting, pagesCovered: score.pagesCovered, pagesIncluded: score.pagesIncluded, files: filesLinked(db, row.id), openIssues: openByOwner(db, row.id), failing: failing(db, row.id), trend };
     });
 }
 
@@ -1701,16 +1703,19 @@ export function setVerdict(db: Db, itemId: number, verdict: "unreviewed" | "pass
 }
 
 // What may be passed on its measurement (§5.9): the background is one plain
-// colour, and the ratio meets WCAG 1.4.3. Over a picture or gradient a person
-// looks: it is measured at a few points only, and a worse one can be missed.
+// colour, the ratio meets WCAG 1.4.3, and it was measured at every pixel behind
+// the words with both colours as drawn (`pixels`, since 1.0.112): an earlier
+// measurement could take faded text for solid. Over a picture or gradient a
+// person looks: how well words read there is more than a ratio.
 const CONTRAST = "r.site_id = ? and r.present = 1 and r.check_id = 'color-contrast'";
 const PLAIN = "json_extract(case when json_valid(r.measured) then r.measured end, '$.uniform') = 1";
 /** An engine behind the score called it a failure: `reportedFailure`, in SQL. */
 const REPORTED = "(r.agreement = 'low-trust-review' or r.agreement like '%-failed-%')";
 /** The engines could not tell, and none called it a failure. */
-const ENOUGH = `${CONTRAST} and ${NOT_FRAMED} and r.agreement = 'needs-review' and r.measured_meets = 1 and ${PLAIN}`;
+const SEEN_WHOLE = "json_extract(case when json_valid(r.measured) then r.measured end, '$.pixels') > 0";
+const ENOUGH = `${CONTRAST} and ${NOT_FRAMED} and r.agreement = 'needs-review' and r.measured_meets = 1 and ${PLAIN} and ${SEEN_WHOLE}`;
 /** An engine called it a failure, and it measures well enough. */
-const REPORTED_ENOUGH = `${CONTRAST} and ${NOT_FRAMED} and ${REPORTED} and r.measured_meets = 1 and ${PLAIN}`;
+const REPORTED_ENOUGH = `${CONTRAST} and ${NOT_FRAMED} and ${REPORTED} and r.measured_meets = 1 and ${PLAIN} and ${SEEN_WHOLE}`;
 
 interface HowMany {
   elements: number;
@@ -1721,8 +1726,8 @@ export interface MeasuredEnough {
   waiting: HowMany & { shown: string };
   /** the same, but an engine called it a failure: passing these takes a written reason */
   reported: HowMany & { shown: string };
-  /** contrast not judged that no bulk pass covers: measured too low, over a picture or gradient, not measured */
-  left: { short: HowMany; picture: HowMany; unmeasured: HowMany };
+  /** contrast not judged that no bulk pass covers: measured too low, over a picture or gradient, measured the earlier way, not measured */
+  left: { short: HowMany; picture: HowMany; earlier: HowMany; unmeasured: HowMany };
   /** passed that way, and standing */
   passed: HowMany;
 }
@@ -1738,6 +1743,7 @@ export function measuredEnough(db: Db, siteId: number): MeasuredEnough {
     left: {
       short: count(`${CONTRAST} ${open} and r.measured_meets = 0`),
       picture: count(`${CONTRAST} ${open} and r.measured_meets = 1 and ${PLAIN} is not 1`),
+      earlier: count(`${CONTRAST} ${open} and r.measured_meets = 1 and ${PLAIN} and ${SEEN_WHOLE} is not 1`),
       unmeasured: count(`${CONTRAST} ${open} and r.measured_meets is null`),
     },
     passed: count("r.site_id = ? and r.present = 1 and r.basis = 'measured'"),
@@ -2064,6 +2070,8 @@ export interface PublicSummary {
   contact: { name: string; email: string };
   sites: {
     name: string;
+    /** what kind of thing it is, from `siteTags` in the config file (decided January 1, 2027) */
+    tags: string[];
     /** its short name, where its own public page is: /summary/<slug>. Null when it has none */
     slug: string | null;
     address: string;
@@ -2236,7 +2244,7 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
     return { ...linked, external, first, list: named ? `/api/public/files/${siteId}` : null };
   };
   const chosen = new Set(choice.siteIds);
-  const sites = (db.prepare("select id, name, slug, base_url from sites where deleting_at is null order by name collate nocase, id").all() as { id: number; name: string; slug: string | null; base_url: string }[]).filter((site) => chosen.has(site.id));
+  const sites = (db.prepare("select id, name, slug, base_url, tags from sites where deleting_at is null order by name collate nocase, id").all() as { id: number; name: string; slug: string | null; base_url: string; tags: string }[]).filter((site) => chosen.has(site.id));
   let versions: { alfa?: string; axe?: string } | null = null;
   let newest = "";
   const embedded = (id: number) => (({ failed, waiting }) => ({ failed, waiting }))(embeddedTests(db, id));
@@ -2312,7 +2320,7 @@ export function publicSummary(db: Db, choice: PublicChoice, pictured: (siteId: n
     const taken = pictured(site.id);
     const supplied = options.suppliedAt?.(site.id) ?? null;
     // Not kept with the rest: its settings can change it without a scan or a score.
-    return { ...each(site.id, () => worked(site)), slug: site.slug && isSlug(site.slug) ? site.slug : null, picture: taken === null ? null : `/api/public/picture/${site.id}?v=${taken}`, pictureSuppliedAt: supplied === null ? null : new Date(supplied).toISOString() };
+    return { ...each(site.id, () => worked(site)), tags: tagsOf(site.tags), slug: site.slug && isSlug(site.slug) ? site.slug : null, picture: taken === null ? null : `/api/public/picture/${site.id}?v=${taken}`, pictureSuppliedAt: supplied === null ? null : new Date(supplied).toISOString() };
   });
   const v = versions as { alfa?: string; axe?: string } | null;
   return { owner: choice.owner, contact: { name: choice.contactName, email: choice.contactEmail }, sites: out, engines: v?.alfa && v.axe ? { alfa: v.alfa, axe: v.axe } : null, record: publicRecord(options.record ?? null) };
@@ -2643,7 +2651,7 @@ export function exportReview(db: Db, siteId: number, filter: ReviewFilter = {}, 
     for (const batch of once ? reviewGroupParts(db, siteId, filter) : [reviewItems(db, siteId, filter)]) {
       for (const r of batch as Iterable<ReviewRow & Partial<ReviewGroup>>) {
         const help = checkHelp(r.check, m.checks[r.check]?.title ?? r.title);
-        yield [site?.name ?? "", r.url, r.pagesTotal ?? 1, (r.pages ?? []).map((p) => p.url).filter((url) => url !== r.url), r.criteria, r.check, r.title, WHY_UNCERTAIN[r.agreement] ?? r.agreement, help.wrong, help.fix, placeOf(r.nodePath, r.notes), r.snippet ?? "", r.measured ? `${r.measured.ratio}:1, ${r.measured.required}:1 needed` : "", r.focus ? (FOCUS_SEEN[r.focus.seen] ?? "") : "", saidOf(r.notes), r.verdict === "unreviewed" ? "not judged" : r.verdict, r.reviewer ?? "", r.note ?? "", help.url];
+        yield [site?.name ?? "", r.url, r.pagesTotal ?? 1, (r.pages ?? []).map((p) => p.url).filter((url) => url !== r.url), r.criteria, r.check, r.title, WHY_UNCERTAIN[r.agreement] ?? r.agreement, help.wrong, help.fix, placeOf(r.nodePath, r.notes), r.snippet ?? "", r.measured ? `${r.measured.ratio}:1, ${r.measured.required}:1 needed${typeof r.measured.written === "string" ? `; drawn as ${r.measured.text}, where its color alone would be ${r.measured.written}` : ""}` : "", r.focus ? (FOCUS_SEEN[r.focus.seen] ?? "") : "", saidOf(r.notes), r.verdict === "unreviewed" ? "not judged" : r.verdict, r.reviewer ?? "", r.note ?? "", help.url];
       }
     }
   }
@@ -2700,6 +2708,8 @@ export interface PassCounts {
   /** contrast a11yblick measured itself: how many meet the limit, and how many do not */
   measured: number;
   measuredBelow: number;
+  /** of those that meet it, how many still rest on a measurement from before 1.0.112 (design §5.9) */
+  measuredEarlier: number;
   /** keyboard focus: a clear change was measured, or only a faint one or none */
   focusClear: number;
   focusFaint: number;
@@ -2714,6 +2724,7 @@ export function passCounts(db: Db, siteIds: number[]): PassCounts {
       .prepare(
         `select count(*) as total, count(distinct reviewer) as people,
                 count(case when measured_meets = 1 then 1 end) as measured, count(case when measured_meets = 0 then 1 end) as measuredBelow,
+                count(case when measured_meets = 1 and json_extract(case when json_valid(measured) then measured end, '$.pixels') is null then 1 end) as measuredEarlier,
                 count(case when measured_meets is null and focus_seen = 'clear' then 1 end) as focusClear,
                 count(case when measured_meets is null and focus_seen in ('faint', 'none') then 1 end) as focusFaint,
                 count(case when measured_meets is null and coalesce(focus_seen, '') not in ('clear', 'faint', 'none') then 1 end) as judged

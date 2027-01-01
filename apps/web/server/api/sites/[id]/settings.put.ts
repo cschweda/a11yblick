@@ -23,6 +23,7 @@ export default defineEventHandler(async (event) => {
   if ("crawlDelayMs" in body) settings.crawlDelayMs = num(body.crawlDelayMs) ?? Number.NaN;
   if ("staleDays" in body) settings.staleDays = num(body.staleDays) ?? Number.NaN;
   if (Array.isArray(body.alsoShow)) settings.alsoShow = list(body.alsoShow) as NonNullable<SiteSettings["alsoShow"]>;
+  if (Array.isArray(body.tags)) settings.tags = list(body.tags);
   if (typeof body.hashRouting === "boolean") settings.hashRouting = body.hashRouting;
   if (body.schedules && typeof body.schedules === "object") settings.schedules = body.schedules as SiteSettings["schedules"];
   if (typeof body.robotsOverride === "boolean") {

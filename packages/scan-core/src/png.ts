@@ -95,3 +95,16 @@ export function encodePng(width: number, height: number, rgb: Uint8Array): Buffe
   header[9] = 2;
   return Buffer.concat([SIGNATURE, chunk("IHDR", header), chunk("IDAT", deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]);
 }
+
+/** A picture as one row of bytes: red, green, blue of each pixel, line by line. */
+export interface Raster {
+  width: number;
+  height: number;
+  rgb: Uint8Array;
+}
+export function raster(png: Buffer): Raster {
+  const pixels = decodePng(png);
+  const rgb = new Uint8Array(pixels.width * pixels.height * 3);
+  for (let y = 0, i = 0; y < pixels.height; y++) for (let x = 0; x < pixels.width; x++, i += 3) rgb.set(pixels.at(x, y), i);
+  return { width: pixels.width, height: pixels.height, rgb };
+}

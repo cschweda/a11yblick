@@ -2,7 +2,7 @@
 interface Sched { every: "day" | "week" | "month"; hour: number; weekday?: number; day?: number }
 interface Settings {
   name: string; slug: string; baseUrl: string; sitemapUrls: string[]; include: string[]; exclude: string[]; pageCap: number | null; depthCap: number | null;
-  contentSelector: string | null; pressFirst: string | null; crawlDelayMs: number; hashRouting: boolean; staleDays: number; robotsOverride: boolean; robotsReason: string; alsoShow: string[];
+  contentSelector: string | null; pressFirst: string | null; crawlDelayMs: number; hashRouting: boolean; staleDays: number; robotsOverride: boolean; robotsReason: string; alsoShow: string[]; tags: string[];
   schedules: { full?: Sched; incremental?: Sched };
 }
 const id = useSiteId();
@@ -30,6 +30,7 @@ const form = reactive({
   robotsReason: s.robotsReason,
   showAaa: s.alsoShow.includes("aaa"),
   showOther: s.alsoShow.includes("other"),
+  tags: [...s.tags],
   fileNames: data.value.fileNames,
 });
 const sched = (x?: Sched) => reactive({ on: !!x, every: x?.every ?? "week", hour: x?.hour ?? 2, weekday: x?.weekday ?? 0, day: x?.day ?? 1 });
@@ -63,11 +64,11 @@ async function save() {
       body: {
         name: form.name, slug: form.slug, sitemapUrls: split(form.sitemapUrls), include: split(form.include), exclude: split(form.exclude),
         pageCap: form.pageCap === "" ? null : Number(form.pageCap), depthCap: form.depthCap === "" ? null : Number(form.depthCap),
-        contentSelector: form.contentSelector, pressFirst: form.pressFirst, crawlDelayMs: Number(form.crawlDelayMs), staleDays: Number(form.staleDays), hashRouting: form.hashRouting, fileNames: form.fileNames, schedules, alsoShow: [...(form.showAaa ? ["aaa"] : []), ...(form.showOther ? ["other"] : [])],
+        contentSelector: form.contentSelector, pressFirst: form.pressFirst, crawlDelayMs: Number(form.crawlDelayMs), staleDays: Number(form.staleDays), hashRouting: form.hashRouting, fileNames: form.fileNames, tags: form.tags, schedules, alsoShow: [...(form.showAaa ? ["aaa"] : []), ...(form.showOther ? ["other"] : [])],
         ...(data.value.isAdmin ? { robotsOverride: form.robotsOverride, robotsReason: form.robotsReason } : {}),
       },
     });
-    saved.value = !changed.length ? "Nothing was changed." : changed.includes("slug") ? `Saved. The addresses of this site’s screens have the new short name.${changed.length > 1 ? " Changes to scanning apply from the next scan." : ""}` : changed.every((c) => c === "also_show") ? "Saved. It applies now, on every screen of this site." : changed.every((c) => c.startsWith("file names")) ? "Saved. The public summary shows it within seconds." : "Saved. Changes to scanning apply from the next scan.";
+    saved.value = !changed.length ? "Nothing was changed." : changed.includes("slug") ? `Saved. The addresses of this site’s screens have the new short name.${changed.length > 1 ? " Changes to scanning apply from the next scan." : ""}` : changed.every((c) => c === "also_show") ? "Saved. It applies now, on every screen of this site." : changed.every((c) => c === "tags") ? "Saved. The Sites screen shows it now." : changed.every((c) => c.startsWith("file names")) ? "Saved. The public summary shows it within seconds." : "Saved. Changes to scanning apply from the next scan.";
     await refresh();
     form.slug = data.value.settings.slug;
     if (changed.includes("slug")) {
@@ -178,6 +179,11 @@ const HOURS = Array.from({ length: 24 }, (_, h) => h);
             <p class="mono" style="margin: 0"><OpenPage :url="s.baseUrl" whole /></p>
             <p class="hint">The address cannot be changed: results belong to it. For a different address, add a new site.</p>
           </div>
+          <fieldset class="stack" aria-describedby="tags-h">
+            <legend class="h3">Tags</legend>
+            <label v-for="t in SITE_TAGS" :key="t.id" class="check"><input v-model="form.tags" type="checkbox" :value="t.id" :disabled="off" /> <span><strong>{{ t.label }}</strong>: {{ t.what }}</span></label>
+            <p id="tags-h" class="hint">One or more, or none. They stand on the site’s card, and a click on one lists only the sites that have it. While the site is on the public summary, anyone can see its tags there. No scan and no score depends on them.</p>
+          </fieldset>
         </div>
       </section>
 

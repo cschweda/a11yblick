@@ -210,11 +210,11 @@ export type MappedBy = "act" | "override" | "engine-metadata";
  */
 export interface ContrastMeasure {
   nodePath: string;
-  /** the text's colour as drawn, "#rrggbb" */
+  /** the text's colour as drawn, "#rrggbb", where it is hardest to read */
   text: string;
-  /** the colour behind it: the middle one, or over a picture the least favourable */
+  /** the colour behind it there */
   background: string;
-  /** rounded down to two places, as WCAG's thresholds are not rounded up to */
+  /** the lowest at any pixel behind the words, rounded down to two places, as WCAG's thresholds are not rounded up to */
   ratio: number;
   /** what WCAG 1.4.3 asks of this text: 4.5, or 3 for large text */
   required: number;
@@ -224,6 +224,10 @@ export interface ContrastMeasure {
   uniform: boolean;
   /** a text colour that would meet the ratio here; null when it meets, or none would */
   suggestion: string | null;
+  /** how many pixels behind the words were compared; absent on a measurement from before 1.0.112, which looked at fifteen and took the text's colour from the style sheet */
+  pixels?: number;
+  /** the colour the style sheet gives the text, when it is drawn in another: something fades or covers it */
+  written?: string;
   /** set when the text is not on the page at the scan's own size and was measured on a screen this many pixels wide */
   phoneWidth?: number;
 }

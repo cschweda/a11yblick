@@ -2,6 +2,29 @@
   "note": "Security audits of a11yblick, newest first. The README, the app's Security page and a11yblick.com/security/ are all written from this file (pnpm audits:sync). \"account\" is each audit in plain words: what was found, what was fixed, what was accepted or is still open, and what the whole app was worth on that day. It is written for that audit alone; \"since\" records a later change. Add an audit at the top; never edit an old one except to record a later fix. \"fixedAt\" is the time of the commit named in \"fixed\".",
   "between": [
     {
+      "id": "2027-01-01-contrast",
+      "date": "2027-01-01",
+      "title": "The time a scanned page can take from the contrast measurement",
+      "version": "1.0.112",
+      "fixed": "953e1c38",
+      "fixedAt": "2027-01-01T17:30:55Z",
+      "brief": [
+        "Version 1.0.112 changes how the contrast of text is measured. An automated review of the code, before the release, found that a scanned page could have made one measurement last far longer than the time set for it.",
+        "The number of colors and pieces of text that a page can hand to the measurement is now limited outside the page, and the time is checked while it runs. An element past a limit is left unmeasured, for a person to judge. No released version had the fault."
+      ],
+      "findings": [
+        {
+          "id": "01",
+          "severity": "Medium",
+          "title": "A page could keep the scanner busy past its time limit",
+          "finding": "The measurement compares the letters with the color of every shadow or outline round them. A page decides how many there are, and the time limit was checked only between one element and the next. A page made to do harm could have given one text many thousands of shadows and held up the scan of a site. It could not have read or changed anything by it.",
+          "mitigation": "A text with more than 8 such colors, or more than 2,000 pieces, is not measured. The time limit is checked before each picture and during the comparison of its pixels. A test scans such a page.",
+          "status": "Fixed",
+          "where": "packages/scan-core/src/contrast.ts"
+        }
+      ]
+    },
+    {
       "id": "2026-12-31-forgotten",
       "date": "2026-12-31",
       "title": "The link for a forgotten password, asked for on the sign-in page",

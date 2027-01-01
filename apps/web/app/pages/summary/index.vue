@@ -23,6 +23,8 @@ const since = computed(() => {
   const days = new Set(s.value.sites.map((site) => (site.scoredSince ? fmtDate(site.scoredSince, tz.value, "date") : "")));
   return days.size === 1 && s.value.sites.length > 1 ? (s.value.sites[0]!.scoredSince ?? null) : null;
 });
+const route = useRoute();
+const listed = computed(() => withTag(s.value.sites, tagOf(route.query.tag)));
 const { root, every, openAll, openTo } = usePubFolds();
 </script>
 
@@ -60,7 +62,8 @@ const { root, every, openAll, openTo } = usePubFolds();
           <p v-if="since">The way of scoring changed on <AppTime :at="since" format="date" />. Earlier scores are not shown, because they cannot be compared with these.</p>
         </PubFold>
       </div>
-      <PublicSite v-for="site in s.sites" :key="site.address" :site="site" :owner="s.owner" :since="since" />
+      <TagFilter :sites="s.sites" one="website" many="websites" />
+      <PublicSite v-for="site in listed" :key="site.address" :site="site" :owner="s.owner" :since="since" />
 
       <HumanReview v-if="s.sites.length" />
 

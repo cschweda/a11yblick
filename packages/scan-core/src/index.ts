@@ -1,5 +1,5 @@
 export * from "./types.ts";
-export { scanPage, scanPages, scanVersions, recordPage, probePage, failedResult, stableView, harPage, SHOT_MAX_HEIGHT, SCANNER_CONNECTION } from "./scan.ts";
+export { scanPage, scanPages, scanVersions, recordPage, probePage, stabilize, failedResult, stableView, harPage, SHOT_MAX_HEIGHT, SCANNER_CONNECTION } from "./scan.ts";
 export type { ScanOptions, ScanManyOptions, PageProbe } from "./scan.ts";
 export { scorePage, scoreSet, ratio, FORMULA_VERSION } from "./score.ts";
 export { merge, reconcile } from "./merge.ts";
@@ -23,3 +23,5 @@ export type { EngineComparison, EngineView as EngineCriterionView, Difference, D
 export { normalizeUrl, slashTwin, inScope, parseSitemap, readSitemap, readSiteFile, askFile, passHeader, ProxyAway } from "./sitemap.ts";
 export { isPrivateAddress } from "@a11yblick/net-policy";
 export type { SitemapEntry, SitemapResult, ReadSitemapOptions, SitemapTransport, SitemapAnswer, SiteFile, SitePass } from "./sitemap.ts";
+export { measureContrast, selectorOf } from "./contrast.ts";
+export type { ContrastTarget } from "./contrast.ts";

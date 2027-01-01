@@ -320,7 +320,7 @@ describe("telling failures inside embedded content from the site's own", () => {
     const { db, site, scan } = rig();
     const contrast = (frame?: string): Found => ({ check: "color-contrast", outcome: "needsReview", criteria: ["1.4.3"], ...(frame ? { frame } : {}) });
     scan({ "/a": [contrast("www.youtube.com"), contrast()] });
-    db.prepare("update review_items set measured = '{\"ratio\":7,\"required\":4.5,\"uniform\":true,\"meets\":true}', measured_meets = 1").run();
+    db.prepare("update review_items set measured = '{\"ratio\":7,\"required\":4.5,\"uniform\":true,\"pixels\":900,\"meets\":true}', measured_meets = 1").run();
     expect(measuredEnough(db, site).waiting.items).toBe(1);
     expect(passMeasured(db, site, "ada@example.org")).toBe(1);
     expect(reviewList(db, site, { verdict: "unreviewed" }).rows.map((r) => r.thirdParty)).toEqual(["YouTube"]);

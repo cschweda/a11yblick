@@ -1,3 +1,4 @@
+import config from "../../../a11yblick.config.ts";
 import { normalizeUrl } from "@a11yblick/scan-core/light";
 import { transaction } from "./open.ts";
 import type { Db } from "./open.ts";
@@ -5,6 +6,7 @@ import { ACTIVE_STATES } from "./queue.ts";
 import { setSchedules, validSchedule } from "./schedule.ts";
 import type { Schedules } from "./schedule.ts";
 import { slugFor } from "./site-names.ts";
+import { stored, storedTexts } from "./stored.ts";
 import { upsertSite } from "./store.ts";
 import type { SiteRow } from "./store.ts";
 
@@ -73,11 +75,20 @@ export interface SiteSettings {
   schedules?: Schedules;
   /** results outside WCAG 2.1 A and AA to show; they are recorded either way and never scored */
   alsoShow?: Beyond[];
+  /** what kind of thing the site is, from `instance.siteTags` in the config file; no score or scan depends on it */
+  tags?: string[];
 }
 
 /** What lies outside WCAG 2.1 A and AA: AAA criteria, and the rest (WCAG 2.2, best practices). */
 export type Beyond = "aaa" | "other";
 export const BEYOND: readonly Beyond[] = ["aaa", "other"];
+
+const TAGS: string[] = config.instance.siteTags.map((tag) => tag.id);
+/** A site's tags, in the order of the config file; one that is no longer there is left out. */
+export const tagsOf = (tags: string): string[] => {
+  const kept = storedTexts(stored(tags));
+  return TAGS.filter((tag) => kept.includes(tag));
+};
 
 const lines = (values: string[] | undefined, what: string, max = 50): string[] | undefined => {
   if (values === undefined) return undefined;
@@ -115,6 +126,7 @@ export function updateSite(db: Db, siteId: number, settings: SiteSettings): { si
     if (settings.schedules) for (const [kind, schedule] of Object.entries(settings.schedules)) if (schedule && !validSchedule(schedule)) throw new Error(`The ${kind} schedule is not valid.`);
 
     if (settings.alsoShow?.some((kind) => !BEYOND.includes(kind))) throw new Error("There is no such kind of result to show.");
+    if (settings.tags?.some((tag) => !TAGS.includes(tag))) throw new Error("There is no such tag.");
 
     if (settings.name !== undefined) {
       const name = settings.name.trim();
@@ -139,6 +151,7 @@ export function updateSite(db: Db, siteId: number, settings: SiteSettings): { si
     if (stale !== undefined && stale !== null) db.prepare("update sites set stale_days = ? where id = ?").run(stale, siteId);
     if (settings.schedules) setSchedules(db, siteId, settings.schedules);
     if (settings.alsoShow) db.prepare("update sites set also_show = ? where id = ?").run(JSON.stringify(BEYOND.filter((kind) => settings.alsoShow!.includes(kind))), siteId);
+    if (settings.tags) db.prepare("update sites set tags = ? where id = ?").run(JSON.stringify(TAGS.filter((tag) => settings.tags!.includes(tag))), siteId);
     const site = getSite(db, siteId)!;
     const changed = (Object.keys(site) as (keyof SiteRow)[]).filter((key) => key !== "created_at" && JSON.stringify(site[key]) !== JSON.stringify(before[key]) && (key as string) !== "scheduled_through");
     return { site, changed };

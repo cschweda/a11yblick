@@ -37,6 +37,7 @@ const { root } = usePubFolds();
           <div><dt>last checked</dt><dd class="tile-n"><AppTime v-if="site.lastScanAt" :at="site.lastScanAt" format="date" /><template v-else>Not yet</template></dd></div>
         </dl>
         <p class="mono pub-where"><a :href="site.address">{{ site.address }}</a></p>
+        <SiteTags :tags="site.tags" :site="site.name" path="/summary" />
         <div class="actions" style="align-items: center; margin-top: 0.75rem">
           <p class="small muted" style="margin: 0">{{ paused ? "Updates are paused." : `This page checks for new figures every ${config.publicSummary.everyMs / 1000} seconds.` }}</p>
           <UButton type="button" color="neutral" variant="outline" size="xs" @click="paused = !paused">{{ paused ? "Resume updates" : "Pause updates" }}</UButton>
