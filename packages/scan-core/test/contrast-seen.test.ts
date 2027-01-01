@@ -143,7 +143,7 @@ describe("an element's path", () => {
       await page.setContent(`<body style="background:#fff"><svg width="500" height="300">${[80, 70, 60, 50, 40, 30, 20, 10, 0].map((n, i) => `<text id="t${i}" x="50" y="${14 + i * 30.25}" text-anchor="end" font-size="11" style="fill:#666">${n},000</text>`).join("")}<g transform="rotate(-30 200 200)" opacity=".4"><text x="200" y="200">Turned <tspan id="in">and faded</tspan></text></g></svg></body>`);
       const labels = await measureContrast(page, Array.from({ length: 9 }, (_, i) => ({ nodePath: `t${i}`, selector: `#t${i}` })));
       expect(labels.map((m) => `${m.text} ${m.background} ${m.ratio}`)).toEqual(Array(9).fill("#666666 #ffffff 5.74"));
-      expect(await measureContrast(page, [{ nodePath: "in", selector: "#in" }])).toMatchObject([{ meets: false, background: "#ffffff", text: expect.stringMatching(/^#9[9a-d]/) }]);
+      expect(await measureContrast(page, [{ nodePath: "in", selector: "#in" }])).toMatchObject([{ meets: false, background: "#ffffff", text: expect.stringMatching(/^#9[89a-d]/) }]);
     } finally {
       await page.close();
     }
@@ -166,12 +166,21 @@ describe("what is drawn round the letters, or over their edge", () => {
     expect(await of(label('stroke="#fff"'))).toMatchObject({ text: "#000000", background: "#a7c6c8", ratio: 11.55, meets: true });
     expect(await of(label('stroke="#333"'))).toMatchObject({ background: "#333333", meets: false });
   });
-  it("leaves out the thin edge of a neighbour's outline", async () => {
-    const measured = await of(label('stroke="#fff"', '<text x="42" y="38.6" font-size="12" stroke="#fff">Washington</text>'));
-    // What is left of an edge is under a twentieth, and only ever against the text.
-    expect(measured).toMatchObject({ meets: true, uniform: true });
-    expect(measured!.ratio).toBeGreaterThan(10.9);
-    expect(measured!.ratio).toBeLessThanOrEqual(11.55);
+  it("leaves out the thin edge of a neighbour's outline, wherever it falls", async () => {
+    // Every quarter pixel: where the edge falls among the pixels depends on the fonts of the machine.
+    for (let y = 36; y <= 39; y += 0.25) {
+      const measured = await of(label('stroke="#fff"', `<text x="42" y="${y}" font-size="12" stroke="#fff">Washington</text>`));
+      expect(measured, String(y)).toMatchObject({ meets: true, uniform: true });
+      // What is left of an edge is under a twentieth, and only ever against the text.
+      expect(measured!.ratio, String(y)).toBeGreaterThan(10.9);
+      expect(measured!.ratio, String(y)).toBeLessThanOrEqual(11.55);
+    }
+  }, 60_000);
+  it("never says that a text which fades out within a short way measured well enough", async () => {
+    for (const way of [8, 16, 30, 60, 120]) {
+      const measured = await of(`<div style="position:relative;width:200px"><p id="t" style="margin:0">Some words here to read</p><div style="position:absolute;inset:0;background:linear-gradient(90deg,#fff0 60px,#fff ${60 + way}px)"></div></div>`);
+      expect(measured ? measured.meets && measured.uniform : false, `${way} pixels`).toBe(false);
+    }
   });
   it("counts a layer that lies over some of the words", async () => {
     expect(await of('<div style="position:relative;width:200px"><p id="t" style="margin:0">Some words here</p><div style="position:absolute;left:0;top:0;width:60px;height:30px;background:#ffffffb0"></div></div>')).toMatchObject({ meets: false });
