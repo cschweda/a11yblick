@@ -183,3 +183,22 @@ describe("what is drawn round the letters, or over their edge", () => {
     expect(await of('<p id="t" style="-webkit-text-stroke:2px #222">Outlined</p>')).toMatchObject({ background: "#222222", meets: false });
   });
 });
+
+describe("a page that means harm", () => {
+  it("cannot keep the scanner busy with thousands of shadows, or past the time allowed", async () => {
+    const page = await browser.newPage();
+    try {
+      const shadows = Array.from({ length: 20_000 }, (_, i) => `0 0 0 rgb(${i % 256},${(i >> 8) % 256},9)`).join();
+      await page.setContent(`<body><p id="many" style="text-shadow:${shadows}">Words</p><div id="long" style="width:1200px;background:linear-gradient(90deg,#fff,#aaf)">${"words in many colors ".repeat(900)}</div><p id="fine">Words</p></body>`);
+      const at = (id: string) => ({ nodePath: id, selector: `#${id}` });
+      expect((await measureContrast(page, [at("many"), at("fine")])).map((m) => m.nodePath)).toEqual(["fine"]);
+      const started = performance.now();
+      expect(await measureContrast(page, [at("long")], 60)).toEqual([]);
+      expect(performance.now() - started).toBeLessThan(3000);
+      // Left as it was found.
+      expect(await page.$eval("#long", (el) => el.getAttribute("style"))).toBe("width:1200px;background:linear-gradient(90deg,#fff,#aaf)");
+    } finally {
+      await page.close();
+    }
+  });
+});

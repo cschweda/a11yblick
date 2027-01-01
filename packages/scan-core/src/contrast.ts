@@ -98,7 +98,7 @@ export async function measureContrast(page: Page, targets: ContrastTarget[], bud
     if (seen.has(target.nodePath)) continue;
     seen.add(target.nodePath);
     try {
-      const measured = await measureOne(page, target);
+      const measured = await measureOne(page, target, until);
       if (measured) out.push(measured);
     } catch {
       // Detached, hidden, or a picture that could not be read: no measurement.
@@ -129,8 +129,15 @@ export async function measureOnPhone(page: Page, targets: ContrastTarget[]): Pro
 
 /** A text taller than this many windows is not measured. */
 const WINDOWS = 20;
+/** Nor one with more colours round its letters, or more pieces in the window, than this. A page decides both, and may mean harm. */
+const ROUND = 8;
+const PIECES = 2000;
+/** The time for the whole page is up: the element is left out, as one that cannot be measured. */
+function inTime(until: number): void {
+  if (performance.now() >= until) throw new Error("the time for measuring contrast is up");
+}
 
-async function measureOne(page: Page, target: ContrastTarget): Promise<ContrastMeasure | null> {
+async function measureOne(page: Page, target: ContrastTarget, until: number): Promise<ContrastMeasure | null> {
   const element = (await page.$(target.selector)) as Handle | null;
   const view = page.viewportSize();
   if (!element || !view) return null;
@@ -138,7 +145,9 @@ async function measureOne(page: Page, target: ContrastTarget): Promise<ContrastM
     // One that is not displayed would be waited for until the time is up.
     if (await element.evaluate((el) => el.getClientRects().length === 0)) return null;
     const facts = await element.evaluate(factsOf);
-    if (!facts) return null;
+    if (!facts || facts.round.length > ROUND) return null;
+    // What a page says is made smaller here, and not in the page.
+    facts.round = [...new Map(facts.round.map((c) => [c.join(), c])).values()];
     const seen: Seen = { least: null, pixels: 0, sums: [0, 0, 0], squares: [0, 0, 0] };
     await element.evaluate(prepare);
     try {
@@ -146,7 +155,7 @@ async function measureOne(page: Page, target: ContrastTarget): Promise<ContrastM
       let top = await element.evaluate(bringIn);
       for (let n = 0; ; n++) {
         if (n === WINDOWS) return null;
-        if (!(await look(page, element, facts, view, seen))) return null;
+        if (!(await look(page, element, facts, view, seen, until))) return null;
         const next = await element.evaluate((el, by) => {
           if (el.getBoundingClientRect().bottom <= innerHeight) return null;
           scrollBy({ top: by, behavior: "instant" });
@@ -199,14 +208,17 @@ interface Seen {
 }
 
 /** Read what the window shows of the words now. False when the page does not hold still. */
-async function look(page: Page, element: Handle, { paint, round }: Facts, view: { width: number; height: number }, seen: Seen): Promise<boolean> {
+async function look(page: Page, element: Handle, { paint, round }: Facts, view: { width: number; height: number }, seen: Seen, until: number): Promise<boolean> {
+  inTime(until);
   const { words, rims } = await element.evaluate(placesOf);
+  if (words.length > PIECES || rims.length > PIECES) return false;
   const shown = words.map(([l, t, r, b]): Edges => [Math.max(0, Math.ceil(l)), Math.max(0, Math.ceil(t)), Math.min(view.width, Math.floor(r)), Math.min(view.height, Math.floor(b))]).filter(([l, t, r, b]) => r > l && b > t);
   if (shown.length === 0) return true;
   const edge = (k: 0 | 1 | 2 | 3, of: typeof Math.min) => of(...shown.map((w) => w[k]));
   const [x0, y0] = [edge(0, Math.min), edge(1, Math.min)];
   const clip = { x: x0, y: y0, width: edge(2, Math.max) - x0, height: edge(3, Math.max) - y0 };
   const shot = async (colour: string | null, control = false) => {
+    inTime(until);
     await element.evaluate(paintWith, { colour, control });
     return raster(await page.screenshot({ clip, type: "png", animations: "disabled", caret: "hide", timeout: 5000 }));
   };
@@ -221,8 +233,12 @@ async function look(page: Page, element: Handle, { paint, round }: Facts, view: 
   const each = ([l, t, r, b]: Edges, mark: 0 | 1) => {
     for (let y = Math.max(0, t - y0); y < Math.min(height, b - y0); y++) wanted.fill(mark, y * width + Math.min(width, Math.max(0, l - x0)), y * width + Math.min(width, Math.max(0, r - x0)));
   };
-  for (const box of shown) each(box, 1);
+  for (const box of shown) {
+    inTime(until);
+    each(box, 1);
+  }
   for (const [out, inner] of rims) {
+    inTime(until);
     const [l, t, r, b] = [Math.floor(out[0]) - 1, Math.floor(out[1]) - 1, Math.ceil(out[2]) + 1, Math.ceil(out[3]) + 1];
     const [il, it, ir, ib] = [Math.ceil(inner[0]), Math.ceil(inner[1]), Math.floor(inner[2]), Math.floor(inner[3])];
     for (const rim of [[l, t, r, it], [l, ib, r, b], [l, t, il, b], [ir, t, r, b]] as Edges[]) each(rim, 0);
@@ -246,6 +262,7 @@ async function look(page: Page, element: Handle, { paint, round }: Facts, view: 
     const counts = wanted.slice();
     const most = through.reduce((x, y) => Math.max(x, y), 0);
     for (let i = 0; i < wanted.length; i++) {
+      if (i % 4096 === 0) inTime(until);
       if (!wanted[i]) continue;
       if (through[i]! < 0.01) counts[i] = 0;
       const [column, row] = [i % width, Math.floor(i / width)];
@@ -259,6 +276,7 @@ async function look(page: Page, element: Handle, { paint, round }: Facts, view: 
   let least = seen.least?.ratio ?? Infinity;
   const known = new Map<number, number>();
   for (let i = 0; i < wanted.length; i++) {
+    if (i % 4096 === 0) inTime(until);
     if (!wanted[i]) continue;
     const back = key(behind, i);
     const front = key(painted, i);
